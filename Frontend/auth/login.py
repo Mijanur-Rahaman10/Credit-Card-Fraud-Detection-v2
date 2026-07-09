@@ -1,7 +1,7 @@
 import streamlit as st
 import requests
 
-from config import API_URL
+from Frontend.config import API_URL
 
 
 # =====================================================
