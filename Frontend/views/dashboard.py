@@ -5,7 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from datetime import datetime
-from config import API_URL
+from Frontend.config import API_URL
 
 # =====================================================
 # KPI CARD
@@ -310,9 +310,14 @@ def dashboard_page():
 
             with col2:
 
-                timestamp = st.datetime_input(
+                transaction_date = st.date_input(
+                    "Transaction Date",
+                    value=datetime.now().date()
+                )
+
+                transaction_time = st.time_input(
                     "Transaction Time",
-                    value=datetime.now()
+                    value=datetime.now().time()
                 )
 
                 location = st.text_input(
@@ -432,7 +437,10 @@ def dashboard_page():
 
             "Transaction_Amount": transaction_amount,
             "Transaction_Type": transaction_type,
-            "Timestamp": timestamp.isoformat(),
+            "Timestamp": datetime.combine(
+                                            transaction_date,
+                                            transaction_time
+                                        ).isoformat(),
             "Account_Balance": account_balance,
             "Device_Type": device_type,
             "Location": location,
