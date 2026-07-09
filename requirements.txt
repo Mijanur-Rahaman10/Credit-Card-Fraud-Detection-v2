@@ -30,3 +30,5 @@ python-multipart==0.0.12
 pydantic==2.9.2
 
 imbalanced-learn==0.13.0
+
+resend==2.4.0

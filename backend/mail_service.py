@@ -1,238 +1,123 @@
 import os
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+import resend
 from dotenv import load_dotenv
+import logging
 
 from backend.database import execute_query
 
-import logging
-
 logger = logging.getLogger(__name__)
-
-# =====================================================
-# LOAD ENV
-# =====================================================
 
 load_dotenv()
 
-SENDER_EMAIL = os.getenv("EMAIL")
-APP_PASSWORD = os.getenv("APP_PASSWORD")
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+FROM_EMAIL = os.getenv("FROM_EMAIL", "onboarding@resend.dev")
 
-if not SENDER_EMAIL or not APP_PASSWORD:
-    raise ValueError(
-        "EMAIL or APP_PASSWORD missing in .env"
-    )
+if not RESEND_API_KEY:
+    raise ValueError("RESEND_API_KEY not found.")
 
-# =====================================================
-# SEND EMAIL
-# =====================================================
+resend.api_key = RESEND_API_KEY
 
-def send_email(
-    receiver_email: str,
-    subject: str,
-    html_body: str
-):
 
+def send_email(receiver_email: str, subject: str, html_body: str):
     try:
-
-        msg = MIMEMultipart()
-
-        msg["From"] = SENDER_EMAIL
-        msg["To"] = receiver_email
-        msg["Subject"] = subject
-
-        msg.attach(
-            MIMEText(
-                html_body,
-                "html"
-            )
+        resend.Emails.send(
+            {
+                "from": FROM_EMAIL,
+                "to": [receiver_email],
+                "subject": subject,
+                "html": html_body,
+            }
         )
 
-        with smtplib.SMTP(
-            "smtp.gmail.com",
-            587,
-            timeout=30) as server:
-
-            server.starttls()
-
-            server.login(
-                SENDER_EMAIL,
-                APP_PASSWORD
-            )
-
-            server.send_message(msg)
-
+        logger.info("Email sent successfully.")
         return True
 
     except Exception:
-
         logger.exception("Email sending failed.")
-
         return False
 
-# =====================================================
-# WELCOME EMAIL
-# =====================================================
 
-def send_welcome_email(
-    username: str,
-    email: str
-) -> bool:
+def send_welcome_email(username: str, email: str):
 
     subject = "Welcome to Credit Card Fraud Detection Platform"
 
     html_body = f"""
-    <div style="
-    max-width:600px;
-    margin:auto;
-    padding:20px;
-    font-family:Arial;
-    border-radius:10px;
-    border:1px solid #ddd;
-    ">
+    <div style="max-width:600px;margin:auto;padding:20px;font-family:Arial;">
+        <h2>Welcome {username}</h2>
 
-    <h2 style="color:#2E86DE;">
-    Welcome {username}
-    </h2>
+        <p>Your account has been created successfully.</p>
 
-    <p>
-    Your account has been created successfully.
-    </p>
-
-    <hr>
-
-    <p>
-    You can now login and monitor your transactions in real time.
-    </p>
-
+        <p>You can now login and monitor your transactions.</p>
     </div>
     """
 
-    return send_email(
-        email,
-        subject,
-        html_body
-    )
+    return send_email(email, subject, html_body)
 
-# =====================================================
-# FRAUD ALERT EMAIL
-# =====================================================
 
 def send_fraud_alert_email(
-    user_id: int,
-    username: str,
-    email: str,
-    amount: float,
-    probability: float,
-    transaction_id=None
+    user_id,
+    username,
+    email,
+    amount,
+    probability,
+    transaction_id=None,
 ):
 
     subject = "🚨 Fraud Alert Detected"
 
     html_body = f"""
-    <html>
+    <h2 style="color:red;">Fraud Alert</h2>
 
-    <body>
+    <p>Dear {username},</p>
 
-    <h2 style="color:red;">
-    Fraud Alert
-    </h2>
+    <p>A suspicious transaction has been detected.</p>
 
-    <p>
-    Dear {username},
-    </p>
-
-    <p>
-    A potentially fraudulent transaction
-    has been detected.
-    </p>
-
-    <table border="1"
-           cellpadding="10"
-           cellspacing="0">
-           
+    <table border="1" cellpadding="8">
         <tr>
-            <td>
-            Transaction ID
-            </td>
-
-            <td>
-            {transaction_id}
-            </td>
+            <td>Transaction ID</td>
+            <td>{transaction_id}</td>
         </tr>
 
         <tr>
-            <td>
-            Amount
-            </td>
-
-            <td>
-            ₹{amount:,.2f}
-            </td>
+            <td>Amount</td>
+            <td>₹{amount:,.2f}</td>
         </tr>
 
         <tr>
-            <td>
-            Fraud Probability
-            </td>
-
-            <td>
-            {probability:.2%}
-            </td>
+            <td>Fraud Probability</td>
+            <td>{probability:.2%}</td>
         </tr>
-
     </table>
 
-    <br>
-
     <p>
-    If this transaction was not performed by you,
-    please contact your bank immediately.
+        If this was not you,
+        contact your bank immediately.
     </p>
-
-    <hr>
-
-    <p>
-    Automated Fraud Monitoring System
-    </p>
-
-    </body>
-
-    </html>
     """
 
     success = send_email(
         email,
         subject,
-        html_body
+        html_body,
     )
-    # print(f"Email sent: {success}")
-    # print(f"transaction_id = {transaction_id}")
-    # print(f"user_id = {user_id}")
 
     if transaction_id is not None:
-        # print("Calling log_alert()...")
-
         log_alert(
             user_id=user_id,
             transaction_id=transaction_id,
             probability=probability,
-            status="open"
+            status="open",
         )
 
     return success
-# =====================================================
-# LOG ALERT
-# =====================================================
+
 
 def log_alert(
-    user_id: int,
-    transaction_id: int,
-    probability: float,
-    status: str
+    user_id,
+    transaction_id,
+    probability,
+    status,
 ):
-    # print("Inside log_alert()")
 
     query = """
     INSERT INTO fraud_alerts
@@ -259,22 +144,9 @@ def log_alert(
                 transaction_id,
                 user_id,
                 probability,
-                status
-            )
+                status,
+            ),
         )
-        # print("Fraud alert inserted successfully.")
 
     except Exception:
-
         logger.exception("Failed to log fraud alert.")
-# =====================================================
-# TEST EMAIL
-# =====================================================
-
-#remove before deploy
-# if __name__ == "__main__":
-
-#     send_welcome_email(
-#         username="Test User",
-#         email=SENDER_EMAIL
-#     )
