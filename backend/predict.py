@@ -4,11 +4,20 @@ import pandas as pd
 
 import logging
 
+from pathlib import Path
+import os
+
 logger = logging.getLogger(__name__)
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = BASE_DIR / "Model" / "rf.pkl"
+MODEL_PATH = Path(
+    os.getenv(
+        "MODEL_PATH",
+        str(BASE_DIR / "Model" / "rf.pkl")
+    )
+)
 
 try:
     model = joblib.load(MODEL_PATH)
