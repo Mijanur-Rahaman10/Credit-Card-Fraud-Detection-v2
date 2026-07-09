@@ -2,7 +2,7 @@ import re
 import requests
 import streamlit as st
 
-from Frontend.config import API_URL
+from config import API_URL
 
 # =====================================================
 # EMAIL VALIDATION

@@ -5,7 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from datetime import datetime
-from Frontend.config import API_URL
+from config import API_URL
 
 # =====================================================
 # KPI CARD
